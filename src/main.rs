@@ -22,6 +22,11 @@ enum OperationCodes {
     OpRti,
     OpNot,
     OpLdi,
+    OpSti,
+    OpJmp,
+    OpRes,
+    OpLea,
+    OpTrap,
 }
 
 const REG_COUNT: usize = 10; // Register Count
@@ -41,9 +46,32 @@ impl VM {
             reg,
         }
     }
+    fn run(&mut self) {
+        let pc = Registers::RPC as usize;
+
+        loop {
+            let mem = self.reg[pc] as usize;
+            let inst = self.memory[mem];
+            self.reg[pc] = self.reg[pc].wrapping_add(1);
+            let opc = inst >> 12;
+            match opc {
+                0x1 => {
+                    println!("ADD");
+                    continue;
+                }
+                0xF => {
+                    println!("TRAP");
+                    break;
+                }
+                _ => println!("Not done {}", opc),
+            }
+        }
+    }
 }
 
 fn main() {
-    let vm: VM = VM::new();
-    println!("Hello, world!: {:#06x}", vm.reg[Registers::RPC as usize]);
+    let mut vm: VM = VM::new();
+    vm.memory[0x3000] = 0x1000;
+    vm.memory[0x3001] = 0xF025;
+    vm.run();
 }
