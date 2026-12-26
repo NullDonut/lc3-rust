@@ -56,8 +56,17 @@ impl VM {
             let opc = inst >> 12;
             match opc {
                 0x1 => {
-                    println!("ADD");
-                    continue;
+                    let dest_reg = (inst >> 9 & 0x7) as usize;
+                    let first_inp_reg = (inst >> 6 & 0x7) as usize;
+                    let second_inp_reg = (inst & 0x7) as usize;
+                    let imm_flag = inst >> 5 & 0x1;
+
+                    self.reg[dest_reg] =
+                        self.reg[first_inp_reg].wrapping_add(self.reg[second_inp_reg]);
+                    println!(
+                        "ADD: {} {} = {}",
+                        self.reg[first_inp_reg], self.reg[second_inp_reg], self.reg[dest_reg]
+                    );
                 }
                 0xF => {
                     println!("TRAP");
@@ -71,7 +80,9 @@ impl VM {
 
 fn main() {
     let mut vm: VM = VM::new();
-    vm.memory[0x3000] = 0x1000;
+    vm.reg[Registers::R1 as usize] = 1024;
+    vm.reg[Registers::R2 as usize] = 3;
+    vm.memory[0x3000] = 0x1042;
     vm.memory[0x3001] = 0xF025;
     vm.run();
 }
