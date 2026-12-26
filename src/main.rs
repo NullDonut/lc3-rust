@@ -9,7 +9,6 @@ enum Registers {
     R7,
     RPC, // Program Counter
     RCOND,
-    RCOUNT,
 }
 enum OperationCodes {
     OpBr = 0,
@@ -25,10 +24,26 @@ enum OperationCodes {
     OpLdi,
 }
 
+const REG_COUNT: usize = 10; // Register Count
+
+#[derive(Debug)]
 struct VM {
     memory: [u16; 65536],
+    reg: [u16; REG_COUNT],
+}
+
+impl VM {
+    fn new() -> Self {
+        let mut reg = [0; REG_COUNT];
+        reg[Registers::RPC as usize] = 0x3000;
+        Self {
+            memory: [0; 65536],
+            reg,
+        }
+    }
 }
 
 fn main() {
-    println!("Hello, world!");
+    let vm: VM = VM::new();
+    println!("Hello, world!: {:#06x}", vm.reg[Registers::RPC as usize]);
 }
