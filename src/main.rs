@@ -160,12 +160,12 @@ impl VM {
                 0xE => {
                     let r0 = (inst >> 9 & 0x7) as usize;
                     let pc_off = Self::sign_extend(inst & 0x1FF, 9);
-                    self.reg[r0] = self.reg[pc] + pc_off;
+                    self.reg[r0] = self.reg[pc].wrapping_add(pc_off);
                     Self::update_flags(self, r0);
                 }
 
                 // Store (ST)
-                0x2 => {
+                0x3 => {
                     let r0 = (inst >> 9 & 0x7) as usize;
                     let pc_off = Self::sign_extend(inst & 0x1FF, 9);
                     self.memory[self.reg[pc].wrapping_add(pc_off) as usize] = self.reg[r0];
