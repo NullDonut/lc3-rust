@@ -139,6 +139,31 @@ impl VM {
                     Self::update_flags(self, r0);
                 }
 
+                // Load
+                0x2 => {
+                    let r0 = (inst >> 9 & 0x7) as usize;
+                    let pc_off = Self::sign_extend(inst & 0x1FF, 9);
+                    self.reg[r0] = self.memory[self.reg[pc].wrapping_add(pc_off) as usize];
+                    Self::update_flags(self, r0);
+                }
+
+                // Load register
+                0x6 => {
+                    let r0 = (inst >> 9 & 0x7) as usize;
+                    let r1 = (inst >> 6 & 0x7) as usize;
+                    let off = Self::sign_extend(inst & 0x3F, 6);
+                    self.reg[r0] = self.memory[self.reg[r1].wrapping_add(off) as usize];
+                    Self::update_flags(self, r0);
+                }
+
+                // Load effective address LEA
+                0xE => {
+                    let r0 = (inst >> 9 & 0x7) as usize;
+                    let pc_off = Self::sign_extend(inst & 0x1FF, 9);
+                    self.reg[r0] = self.reg[pc] + pc_off;
+                    Self::update_flags(self, r0);
+                }
+
                 // TRAP
                 0xF => {
                     println!("TRAP");
