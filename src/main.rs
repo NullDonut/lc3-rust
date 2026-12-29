@@ -43,6 +43,23 @@ enum Flag {
 }
 
 impl VM {
+    // Supported commands
+    fn sign_extend(mut x: u16, bit_count: i64) -> u16 {
+        if (x >> (bit_count - 1)) & 1 != 0 {
+            x |= 0xFFFF << bit_count
+        }
+        x
+    }
+    fn update_flags(&mut self, r: usize) {
+        if self.reg[r] == 0 {
+            self.reg[Registers::RCOND as usize] = Flag::ZRO as u16;
+        } else if self.reg[r] >> 15 != 0 {
+            self.reg[Registers::RCOND as usize] = Flag::NEG as u16;
+        } else {
+            self.reg[Registers::RCOND as usize] = Flag::POS as u16;
+        }
+    }
+
     // VM comaands
     fn new() -> Self {
         let mut reg = [0; REG_COUNT];
@@ -66,17 +83,24 @@ impl VM {
             let opc = inst >> 12;
             match opc {
                 0x1 => {
-                    let dest_reg = (inst >> 9 & 0x7) as usize;
-                    let first_inp_reg = (inst >> 6 & 0x7) as usize;
-                    let second_inp_reg = (inst & 0x7) as usize;
+                    let r0 = (inst >> 9 & 0x7) as usize;
+                    let r1 = (inst >> 6 & 0x7) as usize;
                     let imm_flag = inst >> 5 & 0x1;
 
-                    self.reg[dest_reg] =
-                        self.reg[first_inp_reg].wrapping_add(self.reg[second_inp_reg]);
-                    println!(
-                        "ADD: {} {} = {}",
-                        self.reg[first_inp_reg], self.reg[second_inp_reg], self.reg[dest_reg]
-                    );
+                    if imm_flag != 0 {
+                        let imm5: u16 = Self::sign_extend(inst & 0x1F, 5);
+                        self.reg[r0] = self.reg[r1] + imm5;
+                    } else {
+                        let r2 = (inst & 0x7) as usize;
+                        self.reg[r0] = self.reg[r1] + self.reg[r2];
+                    }
+                    Self::update_flags(self, r0);
+                    //
+                    // self.reg[r0] = self.reg[r1].wrapping_add(self.reg[second_inp_reg]);
+                    // println!(
+                    //     "ADD: {} {} = {}",
+                    //     self.reg[r1], self.reg[second_inp_reg], self.reg[r0]
+                    // );
                 }
                 0xF => {
                     println!("TRAP");
