@@ -1,3 +1,5 @@
+use std::fs::File;
+
 enum Registers {
     R0 = 0,
     R1,
@@ -66,7 +68,22 @@ impl VM {
             self.reg[Registers::RCOND as usize] = Flag::POS as u16;
         }
     }
-
+    fn read_image_file(&mut self, path: &str) -> std::io::Result<u16> {
+        let data = std::fs::read(path)?;
+        if data.len() < 2 || data.len() % 2 != 0 {
+            return Err(std::io::Error::new(
+                std::io::ErrorKind::InvalidData,
+                "Invalid LC-3 object file.",
+            ));
+        }
+        let origin = u16::from_be_bytes([data[0], data[1]]);
+        let words = &data[2..];
+        println!("Data: {:?}", words);
+        for (i, chunk) in words.chunks_exact(2).enumerate() {
+            self.memory[origin as usize + i] = u16::from_be_bytes([chunk[0], chunk[1]]);
+        }
+        Ok(origin)
+    }
     // VM comaands
     fn new() -> Self {
         let mut reg = [0; REG_COUNT];
@@ -269,6 +286,16 @@ impl VM {
                         }
                         0x23 => {
                             // In
+                            println!("Enter a character: ");
+                            use std::io::Read;
+                            let input = std::io::stdin()
+                                .bytes()
+                                .next()
+                                .and_then(|result| result.ok())
+                                .map(|byte| byte as u16);
+                            self.reg[Registers::R0 as usize] =
+                                input.expect("Error: occured in reading");
+                            Self::update_flags(self, Registers::R0 as usize);
                         }
                         0x24 => {
                             // PutsP
@@ -305,9 +332,7 @@ impl VM {
 
 fn main() {
     let mut vm: VM = VM::new();
-    vm.reg[Registers::R1 as usize] = 1024;
-    vm.reg[Registers::R2 as usize] = 3;
-    vm.memory[0x3000] = 0x1042;
-    vm.memory[0x3001] = 0xF025;
+    let gm = vm.read_image_file("rogue.obj");
+    vm.reg[Registers::RPC as usize] = gm.expect("Error: Occured in opening file.");
     vm.run();
 }
