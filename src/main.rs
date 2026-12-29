@@ -206,13 +206,22 @@ impl VM {
                     }
                 }
 
-                // Break (Br)
+                // Branch (Br)
                 0x0 => {
                     let pc_off = Self::sign_extend(inst & 0x1FF, 9);
                     let cond_flag = (inst >> 9) & 0x7;
                     if (cond_flag & self.reg[cond]) != 0 {
                         self.reg[pc] = self.reg[pc].wrapping_add(pc_off);
                     }
+                }
+
+                // Bitwise Not
+                0x9 => {
+                    let r0 = (inst >> 9 & 0x7) as usize;
+                    let r1 = (inst >> 6 & 0x7) as usize;
+
+                    self.reg[r0] = -self.reg[r1];
+                    Self::update_flags(self, r0);
                 }
 
                 // TRAP
