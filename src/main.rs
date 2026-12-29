@@ -92,8 +92,29 @@ impl VM {
     fn mem_write(&mut self, address: u16, val: u16) {
         self.memory[address as usize] = val;
     }
-    fn mem_read(address: u16) {
-        if address == MR_KBSR {}
+    fn mem_read(&mut self, address: u16) -> u16 {
+        match address {
+            MR_KBSR => {
+                if self.keyboard_buffer.is_none() {
+                    self.check_key();
+                }
+                if self.keyboard_buffer.is_some() {
+                    self.memory[MR_KBSR as usize] = 1 << 15;
+                } else {
+                    self.memory[MR_KBSR as usize] = 0;
+                }
+            }
+
+            ME_KBDR => {
+                let value = self.memory[MR_KBSR as usize];
+
+                self.keyboard_buffer = None;
+                self.memory[MR_KBSR as usize] = 0;
+                return value;
+            }
+            _ => {}
+        }
+        self.memory[address as usize]
     }
     fn check_key(&mut self) -> std::io::Result<()> {
         use crossterm::event::{self, Event, KeyCode};
