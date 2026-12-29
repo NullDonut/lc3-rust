@@ -98,18 +98,20 @@ impl VM {
                 if self.keyboard_buffer.is_none() {
                     self.check_key();
                 }
-                if self.keyboard_buffer.is_some() {
+                if let Some(character) = self.keyboard_buffer {
+                    self.memory[ME_KBDR as usize] = character as u16;
                     self.memory[MR_KBSR as usize] = 1 << 15;
                 } else {
                     self.memory[MR_KBSR as usize] = 0;
                 }
             }
 
+            // reset
             ME_KBDR => {
-                let value = self.memory[MR_KBSR as usize];
+                let value = self.keyboard_buffer.take().map(u16::from).unwrap_or(0);
 
-                self.keyboard_buffer = None;
                 self.memory[MR_KBSR as usize] = 0;
+                self.memory[ME_KBDR as usize] = 0;
                 return value;
             }
             _ => {}
@@ -216,7 +218,7 @@ impl VM {
                 0x2 => {
                     let r0 = (inst >> 9 & 0x7) as usize;
                     let pc_off = Self::sign_extend(inst & 0x1FF, 9);
-                    self.reg[r0] = self.memory[self.reg[pc].wrapping_add(pc_off) as usize];
+                    self.reg[r0] = self.mem_read(self.reg[pc].wrapping_add(pc_off));
                     Self::update_flags(self, r0);
                 }
 
@@ -225,7 +227,7 @@ impl VM {
                     let r0 = (inst >> 9 & 0x7) as usize;
                     let r1 = (inst >> 6 & 0x7) as usize;
                     let off = Self::sign_extend(inst & 0x3F, 6);
-                    self.reg[r0] = self.memory[self.reg[r1].wrapping_add(off) as usize];
+                    self.reg[r0] = self.mem_read(self.reg[r1].wrapping_add(off));
                     Self::update_flags(self, r0);
                 }
 
@@ -241,15 +243,16 @@ impl VM {
                 0x3 => {
                     let r0 = (inst >> 9 & 0x7) as usize;
                     let pc_off = Self::sign_extend(inst & 0x1FF, 9);
-                    self.memory[self.reg[pc].wrapping_add(pc_off) as usize] = self.reg[r0];
+
+                    self.mem_write(self.reg[pc].wrapping_add(pc_off), self.reg[r0]);
                 }
 
                 // Store indirect
                 0xB => {
                     let r0 = (inst >> 9 & 0x7) as usize;
                     let pc_off = Self::sign_extend(inst & 0x1FF, 9);
-                    self.memory[self.memory[self.reg[pc].wrapping_add(pc_off) as usize] as usize] =
-                        self.reg[r0];
+                    let address = self.mem_read(self.reg[pc] + pc_off);
+                    self.mem_write(address, self.reg[r0]);
                 }
 
                 // Store Register str
@@ -257,7 +260,8 @@ impl VM {
                     let r0 = (inst >> 9 & 0x7) as usize;
                     let r1 = (inst >> 6 & 0x7) as usize;
                     let off = Self::sign_extend(inst & 0x3F, 6);
-                    self.reg[r0] = self.memory[self.reg[r1].wrapping_add(off) as usize];
+                    let address = self.reg[r1].wrapping_add(off);
+                    self.mem_write(address, self.reg[r0]);
                 }
 
                 // Jump
@@ -381,9 +385,9 @@ impl VM {
 
 fn main() {
     let mut vm: VM = VM::new();
-    let gm = vm.read_image_file("rogue.obj");
-    vm.reg[Registers::RPC as usize] = gm.expect("Error: Occured in opening file.");
-    crossterm::terminal::enable_raw_mode().unwrap();
+    // let gm = vm.read_image_file("rogue.obj");
+    // vm.reg[Registers::RPC as usize] = vm.expect("Error: Occured in opening file.");
+    // crossterm::terminal::enable_raw_mode().unwrap();
     vm.run();
-    crossterm::terminal::disable_raw_mode().unwrap();
+    // crossterm::terminal::disable_raw_mode().unwrap();
 }
