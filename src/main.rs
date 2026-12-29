@@ -39,11 +39,16 @@ struct VM {
     memory: [u16; 65536],
     reg: [u16; REG_COUNT],
     keyboard_buffer: Option<u8>,
+    quit: bool,
 }
 enum Flag {
     POS = 1 << 0,
     ZRO = 1 << 1,
     NEG = 1 << 2,
+}
+enum RunExit {
+    Halted,
+    Interrupted,
 }
 // enum Trap {
 //     GETC = 0x20,  // Get character from keyboard , echoed to terminal
@@ -116,10 +121,19 @@ impl VM {
         }
         self.memory[address as usize]
     }
+    fn is_ctrl_c(key: &crossterm::event::KeyEvent) -> bool {
+        key.modifiers
+            .contains(crossterm::event::KeyModifiers::CONTROL)
+            && key.code == crossterm::event::KeyCode::Char('c')
+    }
     fn check_key(&mut self) -> std::io::Result<()> {
         use crossterm::event::{self, Event, KeyCode};
         if event::poll(std::time::Duration::ZERO)? {
             if let Event::Key(key) = event::read()? {
+                if Self::is_ctrl_c(&key) {
+                    self.quit = true;
+                    return Ok(());
+                }
                 let character = match key.code {
                     KeyCode::Char(c) if c.is_ascii() => c as u8,
                     KeyCode::Enter => 10,
@@ -140,15 +154,19 @@ impl VM {
             memory: [0; 65536],
             reg,
             keyboard_buffer: None,
+            quit: false,
         }
     }
-    fn run(&mut self) {
+    fn run(&mut self) -> RunExit {
         let pc = Registers::RPC as usize;
         let cond = Registers::RCOND as usize;
 
         self.reg[cond] = Flag::ZRO as u16;
 
         loop {
+            if self.quit {
+                return RunExit::Interrupted;
+            }
             let mem = self.reg[pc] as usize;
             let inst = self.memory[mem];
             self.reg[pc] = self.reg[pc].wrapping_add(1);
@@ -305,7 +323,10 @@ impl VM {
                     match inst & 0xFF {
                         0x20 => {
                             // Getc
-                            self.reg[Registers::R0 as usize] = read_char() as u16;
+                            let Some(ch) = read_char() else {
+                                return RunExit::Interrupted;
+                            };
+                            self.reg[Registers::R0 as usize] = ch as u16;
                             Self::update_flags(self, Registers::R0 as usize);
                         }
                         0x21 => {
@@ -330,7 +351,10 @@ impl VM {
                         0x23 => {
                             // In
                             write_output("Enter a character: \n");
-                            self.reg[Registers::R0 as usize] = read_char() as u16;
+                            let Some(ch) = read_char() else {
+                                return RunExit::Interrupted;
+                            };
+                            self.reg[Registers::R0 as usize] = ch as u16;
                             Self::update_flags(self, Registers::R0 as usize);
                         }
                         0x24 => {
@@ -354,7 +378,7 @@ impl VM {
                         }
                         0x25 => {
                             write_output("HALT");
-                            break;
+                            return RunExit::Halted;
                             // Halt
                         }
                         _ => {}
@@ -366,15 +390,18 @@ impl VM {
     }
 }
 
-fn read_char() -> u8 {
+fn read_char() -> Option<u8> {
     use crossterm::event::{self, Event, KeyCode};
     loop {
         if let Event::Key(key) = event::read().expect("Error: occured in reading") {
+            if VM::is_ctrl_c(&key) {
+                return None;
+            }
             match key.code {
-                KeyCode::Char(c) if c.is_ascii() => return c as u8,
-                KeyCode::Enter => return 10,
-                KeyCode::Backspace => return 8,
-                KeyCode::Esc => return 27,
+                KeyCode::Char(c) if c.is_ascii() => return Some(c as u8),
+                KeyCode::Enter => return Some(10),
+                KeyCode::Backspace => return Some(8),
+                KeyCode::Esc => return Some(27),
                 _ => {}
             }
         }
@@ -409,5 +436,7 @@ fn main() {
     vm.reg[Registers::RPC as usize] = gm.expect("Error: Occured in opening file.");
     crossterm::terminal::enable_raw_mode().unwrap();
     let _raw_mode_guard = RawModeGuard;
-    vm.run();
+    match vm.run() {
+        RunExit::Halted | RunExit::Interrupted => {}
+    }
 }
