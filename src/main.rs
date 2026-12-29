@@ -96,7 +96,7 @@ impl VM {
         match address {
             MR_KBSR => {
                 if self.keyboard_buffer.is_none() {
-                    self.check_key();
+                    self.check_key().expect("Check key error");
                 }
                 if let Some(character) = self.keyboard_buffer {
                     self.memory[ME_KBDR as usize] = character as u16;
@@ -252,7 +252,7 @@ impl VM {
                 0xB => {
                     let r0 = (inst >> 9 & 0x7) as usize;
                     let pc_off = Self::sign_extend(inst & 0x1FF, 9);
-                    let address = self.mem_read(self.reg[pc] + pc_off);
+                    let address = self.mem_read(self.reg[pc].wrapping_add(pc_off));
                     self.mem_write(address, self.reg[r0]);
                 }
 
@@ -320,7 +320,7 @@ impl VM {
                         }
                         0x21 => {
                             // out
-                            print!("{}", self.reg[Registers::R0 as usize]);
+                            print!("{}", self.reg[Registers::R0 as usize] as u8 as char);
                             use std::io::Write;
                             std::io::stdout().flush().unwrap();
                         }
@@ -363,7 +363,7 @@ impl VM {
                                 print!("{}", char1 as u8 as char);
                                 let char2 = word >> 8;
                                 if char2 != 0 {
-                                    print!("{}", char1 as u8 as char);
+                                    print!("{}", char2 as u8 as char);
                                 }
                                 c = c.wrapping_add(1);
                             }
@@ -386,9 +386,9 @@ impl VM {
 
 fn main() {
     let mut vm: VM = VM::new();
-    // let gm = vm.read_image_file("rogue.obj");
-    // vm.reg[Registers::RPC as usize] = vm.expect("Error: Occured in opening file.");
-    // crossterm::terminal::enable_raw_mode().unwrap();
+    let gm = vm.read_image_file("rogue.obj");
+    vm.reg[Registers::RPC as usize] = gm.expect("Error: Occured in opening file.");
+    crossterm::terminal::enable_raw_mode().unwrap();
     vm.run();
-    // crossterm::terminal::disable_raw_mode().unwrap();
+    crossterm::terminal::disable_raw_mode().unwrap();
 }
