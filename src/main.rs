@@ -184,9 +184,10 @@ impl VM {
                     // dest reg
                     let r0 = (inst >> 9 & 0x7) as usize;
                     let offset = Self::sign_extend(inst & 0x1FF, 9);
-                    self.reg[r0 as usize] = self.memory
-                        [self.memory[self.reg[pc].wrapping_add(offset) as usize] as usize];
+                    let address = self.reg[pc].wrapping_add(offset);
+                    let indirect_address = self.mem_read(address);
 
+                    self.reg[0] = self.mem_read(indirect_address);
                     Self::update_flags(self, r0);
                 }
 
