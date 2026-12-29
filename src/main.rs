@@ -12,21 +12,21 @@ enum Registers {
 }
 enum OperationCodes {
     OpBr = 0,
-    OpAdd,
-    OpLd,
-    OpSt,
-    OpJsr,
-    OpAnd,
-    OpLdr,
-    OpStr,
-    OpRti,
-    OpNot,
-    OpLdi,
-    OpSti,
-    OpJmp,
-    OpRes,
-    OpLea,
-    OpTrap,
+    OpAdd,  // 1
+    OpLd,   // 2
+    OpSt,   // 3
+    OpJsr,  // 4
+    OpAnd,  // 5
+    OpLdr,  // 6
+    OpStr,  // 7
+    OpRti,  // 8
+    OpNot,  // 9
+    OpLdi,  // A
+    OpSti,  // B
+    OpJmp,  // C
+    OpRes,  // D
+    OpLea,  // E
+    OpTrap, // F
 }
 
 const REG_COUNT: usize = 10; // Register Count
@@ -105,15 +105,41 @@ impl VM {
                 }
 
                 // LDI
-                0x10 => {
+                0xA => {
                     // dest reg
-                    let r0 = (inst >> 9) & 0x7;
+                    let r0 = (inst >> 9 & 0x7) as usize;
                     let offset = Self::sign_extend(inst & 0x1FF, 9);
                     self.reg[r0 as usize] = self.memory
                         [self.memory[self.reg[pc].wrapping_add(offset) as usize] as usize];
 
                     Self::update_flags(self, r0);
                 }
+
+                // RTI and RES
+                0xD => {
+                    std::process::abort();
+                }
+                0x8 => {
+                    std::process::abort();
+                }
+
+                // Bitwise And
+                0x5 => {
+                    let r0 = (inst >> 9 & 0x7) as usize;
+                    let r1 = (inst >> 6 & 0x7) as usize;
+                    let imm_flag = (inst >> 5) & 0x1;
+
+                    if imm_flag != 0 {
+                        let imm5: u16 = Self::sign_extend(inst & 0x1F, 5);
+                        self.reg[r0] = self.reg[r1] & imm5;
+                    } else {
+                        let r2 = (inst & 0x7) as usize;
+                        self.reg[r0] = self.reg[r1] & self.reg[r2];
+                    }
+                    Self::update_flags(self, r0);
+                }
+
+                // TRAP
                 0xF => {
                     println!("TRAP");
                     break;
