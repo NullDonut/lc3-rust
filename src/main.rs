@@ -305,70 +305,55 @@ impl VM {
                     match inst & 0xFF {
                         0x20 => {
                             // Getc
-                            use std::io::Read;
-                            let input = std::io::stdin()
-                                .bytes()
-                                .next()
-                                .and_then(|result| result.ok())
-                                .map(|byte| byte as u16);
-                            self.reg[Registers::R0 as usize] =
-                                input.expect("Error: occured in reading");
+                            self.reg[Registers::R0 as usize] = read_char() as u16;
                             Self::update_flags(self, Registers::R0 as usize);
                         }
                         0x21 => {
                             // out
-                            print!("{}", self.reg[Registers::R0 as usize] as u8 as char);
-                            use std::io::Write;
-                            std::io::stdout().flush().unwrap();
+                            let ch = self.reg[Registers::R0 as usize] as u8 as char;
+                            write_output(&ch.to_string());
                         }
                         0x22 => {
                             // puts
                             let mut c = self.reg[Registers::R0 as usize];
+                            let mut output = String::new();
                             loop {
                                 let word = self.memory[c as usize];
                                 if word == 0 {
                                     break;
                                 }
-                                print!("{}", (word & 0xFF) as u8 as char);
+                                output.push((word & 0xFF) as u8 as char);
                                 c = c.wrapping_add(1);
                             }
-                            use std::io::Write;
-                            std::io::stdout().flush().unwrap();
+                            write_output(&output);
                         }
                         0x23 => {
                             // In
-                            println!("Enter a character: ");
-                            use std::io::Read;
-                            let input = std::io::stdin()
-                                .bytes()
-                                .next()
-                                .and_then(|result| result.ok())
-                                .map(|byte| byte as u16);
-                            self.reg[Registers::R0 as usize] =
-                                input.expect("Error: occured in reading");
+                            write_output("Enter a character: \n");
+                            self.reg[Registers::R0 as usize] = read_char() as u16;
                             Self::update_flags(self, Registers::R0 as usize);
                         }
                         0x24 => {
                             // PutsP
                             let mut c = self.reg[Registers::R0 as usize];
+                            let mut output = String::new();
                             loop {
                                 let word = self.memory[c as usize];
                                 if word == 0 {
                                     break;
                                 }
                                 let char1 = word & 0xFF;
-                                print!("{}", char1 as u8 as char);
+                                output.push(char1 as u8 as char);
                                 let char2 = word >> 8;
                                 if char2 != 0 {
-                                    print!("{}", char2 as u8 as char);
+                                    output.push(char2 as u8 as char);
                                 }
                                 c = c.wrapping_add(1);
                             }
-                            use std::io::Write;
-                            std::io::stdout().flush().unwrap();
+                            write_output(&output);
                         }
                         0x25 => {
-                            print!("HALT");
+                            write_output("HALT");
                             break;
                             // Halt
                         }
@@ -381,11 +366,48 @@ impl VM {
     }
 }
 
+fn read_char() -> u8 {
+    use crossterm::event::{self, Event, KeyCode};
+    loop {
+        if let Event::Key(key) = event::read().expect("Error: occured in reading") {
+            match key.code {
+                KeyCode::Char(c) if c.is_ascii() => return c as u8,
+                KeyCode::Enter => return 10,
+                KeyCode::Backspace => return 8,
+                KeyCode::Esc => return 27,
+                _ => {}
+            }
+        }
+    }
+}
+
+fn write_output(s: &str) {
+    use std::io::Write;
+    let stdout = std::io::stdout();
+    let mut out = stdout.lock();
+    for b in s.bytes() {
+        if b == b'\n' {
+            out.write_all(b"\r\n").unwrap();
+        } else {
+            out.write_all(&[b]).unwrap();
+        }
+    }
+    out.flush().unwrap();
+}
+
+struct RawModeGuard;
+
+impl Drop for RawModeGuard {
+    fn drop(&mut self) {
+        let _ = crossterm::terminal::disable_raw_mode();
+    }
+}
+
 fn main() {
     let mut vm: VM = VM::new();
-    let gm = vm.read_image_file("rogue.obj");
+    let gm = vm.read_image_file("2048.obj");
     vm.reg[Registers::RPC as usize] = gm.expect("Error: Occured in opening file.");
     crossterm::terminal::enable_raw_mode().unwrap();
+    let _raw_mode_guard = RawModeGuard;
     vm.run();
-    crossterm::terminal::disable_raw_mode().unwrap();
 }
