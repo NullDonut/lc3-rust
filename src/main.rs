@@ -184,7 +184,7 @@ impl VM {
                     let r0 = (inst >> 9 & 0x7) as usize;
                     let r1 = (inst >> 6 & 0x7) as usize;
                     let off = Self::sign_extend(inst & 0x3F, 6);
-                    self.memory[self.reg[r1].wrapping_add(off) as usize] = self.reg[0];
+                    self.reg[r0] = self.memory[self.reg[r1].wrapping_add(off) as usize];
                 }
 
                 // Jump
@@ -203,6 +203,15 @@ impl VM {
                     } else {
                         let r1 = (inst >> 6 & 0x7) as usize;
                         self.reg[pc] = self.reg[r1]; // JSRR
+                    }
+                }
+
+                // Break (Br)
+                0x0 => {
+                    let pc_off = Self::sign_extend(inst & 0x1FF, 9);
+                    let cond_flag = (inst >> 9) & 0x7;
+                    if (cond_flag & self.reg[cond]) != 0 {
+                        self.reg[pc] = self.reg[pc].wrapping_add(pc_off);
                     }
                 }
 
