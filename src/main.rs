@@ -171,6 +171,41 @@ impl VM {
                     self.memory[self.reg[pc].wrapping_add(pc_off) as usize] = self.reg[r0];
                 }
 
+                // Store indirect
+                0xB => {
+                    let r0 = (inst >> 9 & 0x7) as usize;
+                    let pc_off = Self::sign_extend(inst & 0x1FF, 9);
+                    self.memory[self.memory[self.reg[pc].wrapping_add(pc_off) as usize] as usize] =
+                        self.reg[r0];
+                }
+
+                // Store Register str
+                0x7 => {
+                    let r0 = (inst >> 9 & 0x7) as usize;
+                    let r1 = (inst >> 6 & 0x7) as usize;
+                    let off = Self::sign_extend(inst & 0x3F, 6);
+                    self.memory[self.reg[r1].wrapping_add(off) as usize] = self.reg[0];
+                }
+
+                // Jump
+                0xC => {
+                    let r1 = (inst >> 6 & 0x7) as usize;
+                    self.reg[pc] = self.reg[r1];
+                }
+
+                // Jump register (JSR)
+                0x4 => {
+                    let long_flag = (inst >> 11) & 1;
+                    self.reg[Registers::R7 as usize] = self.reg[pc];
+                    if long_flag != 0 {
+                        let long_pc_offset = Self::sign_extend(inst & 0x7FF, 11);
+                        self.reg[pc] = self.reg[pc].wrapping_add(long_pc_offset); // JSR
+                    } else {
+                        let r1 = (inst >> 6 & 0x7) as usize;
+                        self.reg[pc] = self.reg[r1]; // JSRR
+                    }
+                }
+
                 // TRAP
                 0xF => {
                     println!("TRAP");
