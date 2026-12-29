@@ -10,24 +10,24 @@ enum Registers {
     RPC, // Program Counter
     RCOND,
 }
-enum OperationCodes {
-    OpBr = 0,
-    OpAdd,  // 1
-    OpLd,   // 2
-    OpSt,   // 3
-    OpJsr,  // 4
-    OpAnd,  // 5
-    OpLdr,  // 6
-    OpStr,  // 7
-    OpRti,  // 8
-    OpNot,  // 9
-    OpLdi,  // A
-    OpSti,  // B
-    OpJmp,  // C
-    OpRes,  // D
-    OpLea,  // E
-    OpTrap, // F
-}
+// enum OperationCodes {
+//     OpBr = 0,
+//     OpAdd,  // 1
+//     OpLd,   // 2
+//     OpSt,   // 3
+//     OpJsr,  // 4
+//     OpAnd,  // 5
+//     OpLdr,  // 6
+//     OpStr,  // 7
+//     OpRti,  // 8
+//     OpNot,  // 9
+//     OpLdi,  // A
+//     OpSti,  // B
+//     OpJmp,  // C
+//     OpRes,  // D
+//     OpLea,  // E
+//     OpTrap, // F
+// }
 
 const REG_COUNT: usize = 10; // Register Count
 
@@ -41,14 +41,14 @@ enum Flag {
     ZRO = 1 << 1,
     NEG = 1 << 2,
 }
-enum Trap {
-    GETC = 0x20,  // Get character from keyboard , echoed to terminal
-    OUT = 0x21,   // Output a character
-    PUTS = 0x22,  // Output a word string
-    IN = 0x23,    // Get character from keyboard , echoed to terminal
-    PUTSP = 0x24, // Output a byte string
-    HALT = 0x25,  // Halt the program
-}
+// enum Trap {
+//     GETC = 0x20,  // Get character from keyboard , echoed to terminal
+//     OUT = 0x21,   // Output a character
+//     PUTS = 0x22,  // Output a word string
+//     IN = 0x23,    // Get character from keyboard , echoed to terminal
+//     PUTSP = 0x24, // Output a byte string
+//     HALT = 0x25,  // Halt the program
+// }
 impl VM {
     // Supported commands
     fn sign_extend(mut x: u16, bit_count: u32) -> u16 {
@@ -249,6 +249,9 @@ impl VM {
                         }
                         0x21 => {
                             // out
+                            print!("{}", self.reg[Registers::R0 as usize]);
+                            use std::io::Write;
+                            std::io::stdout().flush().unwrap();
                         }
                         0x22 => {
                             // puts
@@ -268,15 +271,31 @@ impl VM {
                             // In
                         }
                         0x24 => {
-                            // Getc
+                            // PutsP
+                            let mut c = self.reg[Registers::R0 as usize];
+                            loop {
+                                let word = self.memory[c as usize];
+                                if word == 0 {
+                                    break;
+                                }
+                                let char1 = word & 0xFF;
+                                print!("{}", char1 as u8 as char);
+                                let char2 = word >> 8;
+                                if char2 != 0 {
+                                    print!("{}", char1 as u8 as char);
+                                }
+                                c = c.wrapping_add(1);
+                            }
+                            use std::io::Write;
+                            std::io::stdout().flush().unwrap();
                         }
                         0x25 => {
+                            print!("HALT");
+                            break;
                             // Halt
                         }
                         _ => {}
                     }
-                    println!("TRAP");
-                    break;
                 }
                 _ => println!("Not done {}", opc),
             }
