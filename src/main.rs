@@ -36,8 +36,14 @@ struct VM {
     memory: [u16; 65536],
     reg: [u16; REG_COUNT],
 }
+enum Flag {
+    POS = 1 << 0,
+    ZRO = 1 << 1,
+    NEG = 1 << 2,
+}
 
 impl VM {
+    // VM comaands
     fn new() -> Self {
         let mut reg = [0; REG_COUNT];
         reg[Registers::RPC as usize] = 0x3000;
