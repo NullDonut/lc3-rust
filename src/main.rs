@@ -233,6 +233,48 @@ impl VM {
 
                 // TRAP
                 0xF => {
+                    self.reg[Registers::R7 as usize] = self.reg[pc];
+                    match inst & 0xFF {
+                        0x20 => {
+                            // Getc
+                            use std::io::Read;
+                            let input = std::io::stdin()
+                                .bytes()
+                                .next()
+                                .and_then(|result| result.ok())
+                                .map(|byte| byte as u16);
+                            self.reg[Registers::R0 as usize] =
+                                input.expect("Error: occured in reading");
+                            Self::update_flags(self, Registers::R0 as usize);
+                        }
+                        0x21 => {
+                            // out
+                        }
+                        0x22 => {
+                            // puts
+                            let mut c = self.reg[Registers::R0 as usize];
+                            loop {
+                                let word = self.memory[c as usize];
+                                if word == 0 {
+                                    break;
+                                }
+                                print!("{}", (word & 0xFF) as u8 as char);
+                                c = c.wrapping_add(1);
+                            }
+                            use std::io::Write;
+                            std::io::stdout().flush().unwrap();
+                        }
+                        0x23 => {
+                            // In
+                        }
+                        0x24 => {
+                            // Getc
+                        }
+                        0x25 => {
+                            // Halt
+                        }
+                        _ => {}
+                    }
                     println!("TRAP");
                     break;
                 }
