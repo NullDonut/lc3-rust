@@ -44,7 +44,7 @@ enum Flag {
 
 impl VM {
     // Supported commands
-    fn sign_extend(mut x: u16, bit_count: i64) -> u16 {
+    fn sign_extend(mut x: u16, bit_count: u32) -> u16 {
         if (x >> (bit_count - 1)) & 1 != 0 {
             x |= 0xFFFF << bit_count
         }
@@ -89,10 +89,10 @@ impl VM {
 
                     if imm_flag != 0 {
                         let imm5: u16 = Self::sign_extend(inst & 0x1F, 5);
-                        self.reg[r0] = self.reg[r1] + imm5;
+                        self.reg[r0] = self.reg[r1].wrapping_add(imm5);
                     } else {
                         let r2 = (inst & 0x7) as usize;
-                        self.reg[r0] = self.reg[r1] + self.reg[r2];
+                        self.reg[r0] = self.reg[r1].wrapping_add(self.reg[r2]);
                     }
                     Self::update_flags(self, r0);
                     //
