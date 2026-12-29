@@ -86,7 +86,7 @@ impl VM {
         }
         let origin = u16::from_be_bytes([data[0], data[1]]);
         let words = &data[2..];
-        for (i, chunk) in words.chunks_exact(2).enumerate() {
+        for (i, chunk) in words.as_chunks::<2>().0.iter().enumerate() {
             self.memory[origin as usize + i] = u16::from_be_bytes([chunk[0], chunk[1]]);
         }
         Ok(origin)
@@ -128,8 +128,8 @@ impl VM {
     }
     fn check_key(&mut self) -> std::io::Result<()> {
         use crossterm::event::{self, Event, KeyCode};
-        if event::poll(std::time::Duration::ZERO)? {
-            if let Event::Key(key) = event::read()? {
+        if event::poll(std::time::Duration::ZERO)?
+            && let Event::Key(key) = event::read()? {
                 if Self::is_ctrl_c(&key) {
                     self.quit = true;
                     return Ok(());
@@ -143,7 +143,6 @@ impl VM {
                 };
                 self.keyboard_buffer = Some(character);
             }
-        }
         Ok(())
     }
     // VM comaands
