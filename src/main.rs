@@ -1,5 +1,3 @@
-use std::fs::File;
-
 enum Registers {
     R0 = 0,
     R1,
@@ -149,7 +147,6 @@ impl VM {
         let cond = Registers::RCOND as usize;
 
         self.reg[cond] = Flag::ZRO as u16;
-        self.reg[pc] = 0x3000;
 
         loop {
             let mem = self.reg[pc] as usize;
@@ -187,7 +184,7 @@ impl VM {
                     let address = self.reg[pc].wrapping_add(offset);
                     let indirect_address = self.mem_read(address);
 
-                    self.reg[0] = self.mem_read(indirect_address);
+                    self.reg[r0] = self.mem_read(indirect_address);
                     Self::update_flags(self, r0);
                 }
 
