@@ -54,6 +54,10 @@ impl VM {
     }
     fn run(&mut self) {
         let pc = Registers::RPC as usize;
+        let cond = Registers::RCOND as usize;
+
+        self.reg[cond] = Flag::ZRO as u16;
+        self.reg[pc] = 0x3000;
 
         loop {
             let mem = self.reg[pc] as usize;
