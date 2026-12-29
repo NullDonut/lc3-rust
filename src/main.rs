@@ -31,12 +31,16 @@ enum Registers {
 //     OpTrap, // F
 // }
 
+const MR_KBSR: u16 = 0xFE00;
+const ME_KBDR: u16 = 0xFE02;
+
 const REG_COUNT: usize = 10; // Register Count
 
 #[derive(Debug)]
 struct VM {
     memory: [u16; 65536],
     reg: [u16; REG_COUNT],
+    keyboard_buffer: Option<u8>,
 }
 enum Flag {
     POS = 1 << 0,
@@ -51,6 +55,7 @@ enum Flag {
 //     PUTSP = 0x24, // Output a byte string
 //     HALT = 0x25,  // Halt the program
 // }
+
 impl VM {
     // Supported commands
     fn sign_extend(mut x: u16, bit_count: u32) -> u16 {
@@ -78,11 +83,33 @@ impl VM {
         }
         let origin = u16::from_be_bytes([data[0], data[1]]);
         let words = &data[2..];
-        println!("Data: {:?}", words);
         for (i, chunk) in words.chunks_exact(2).enumerate() {
             self.memory[origin as usize + i] = u16::from_be_bytes([chunk[0], chunk[1]]);
         }
         Ok(origin)
+    }
+
+    fn mem_write(&mut self, address: u16, val: u16) {
+        self.memory[address as usize] = val;
+    }
+    fn mem_read(address: u16) {
+        if address == MR_KBSR {}
+    }
+    fn check_key(&mut self) -> std::io::Result<()> {
+        use crossterm::event::{self, Event, KeyCode};
+        if event::poll(std::time::Duration::ZERO)? {
+            if let Event::Key(key) = event::read()? {
+                let character = match key.code {
+                    KeyCode::Char(c) if c.is_ascii() => c as u8,
+                    KeyCode::Enter => 10,
+                    KeyCode::Backspace => 8,
+                    KeyCode::Esc => 27,
+                    _ => return Ok(()),
+                };
+                self.keyboard_buffer = Some(character);
+            }
+        }
+        Ok(())
     }
     // VM comaands
     fn new() -> Self {
@@ -91,6 +118,7 @@ impl VM {
         Self {
             memory: [0; 65536],
             reg,
+            keyboard_buffer: None,
         }
     }
     fn run(&mut self) {
@@ -334,5 +362,7 @@ fn main() {
     let mut vm: VM = VM::new();
     let gm = vm.read_image_file("rogue.obj");
     vm.reg[Registers::RPC as usize] = gm.expect("Error: Occured in opening file.");
+    crossterm::terminal::enable_raw_mode().unwrap();
     vm.run();
+    crossterm::terminal::disable_raw_mode().unwrap();
 }
