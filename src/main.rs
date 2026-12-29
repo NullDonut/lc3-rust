@@ -41,7 +41,14 @@ enum Flag {
     ZRO = 1 << 1,
     NEG = 1 << 2,
 }
-
+enum Trap {
+    GETC = 0x20,  // Get character from keyboard , echoed to terminal
+    OUT = 0x21,   // Output a character
+    PUTS = 0x22,  // Output a word string
+    IN = 0x23,    // Get character from keyboard , echoed to terminal
+    PUTSP = 0x24, // Output a byte string
+    HALT = 0x25,  // Halt the program
+}
 impl VM {
     // Supported commands
     fn sign_extend(mut x: u16, bit_count: u32) -> u16 {
@@ -220,7 +227,7 @@ impl VM {
                     let r0 = (inst >> 9 & 0x7) as usize;
                     let r1 = (inst >> 6 & 0x7) as usize;
 
-                    self.reg[r0] = -self.reg[r1];
+                    self.reg[r0] = !self.reg[r1];
                     Self::update_flags(self, r0);
                 }
 
