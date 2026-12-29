@@ -83,6 +83,7 @@ impl VM {
             let opc = inst >> 12;
             match opc {
                 0x1 => {
+                    // Add
                     let r0 = (inst >> 9 & 0x7) as usize;
                     let r1 = (inst >> 6 & 0x7) as usize;
                     let imm_flag = inst >> 5 & 0x1;
@@ -101,6 +102,17 @@ impl VM {
                     //     "ADD: {} {} = {}",
                     //     self.reg[r1], self.reg[second_inp_reg], self.reg[r0]
                     // );
+                }
+
+                // LDI
+                0x10 => {
+                    // dest reg
+                    let r0 = (inst >> 9) & 0x7;
+                    let offset = Self::sign_extend(inst & 0x1FF, 9);
+                    self.reg[r0 as usize] = self.memory
+                        [self.memory[self.reg[pc].wrapping_add(offset) as usize] as usize];
+
+                    Self::update_flags(self, r0);
                 }
                 0xF => {
                     println!("TRAP");
