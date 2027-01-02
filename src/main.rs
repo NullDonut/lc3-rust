@@ -129,20 +129,21 @@ impl VM {
     fn check_key(&mut self) -> std::io::Result<()> {
         use crossterm::event::{self, Event, KeyCode};
         if event::poll(std::time::Duration::ZERO)?
-            && let Event::Key(key) = event::read()? {
-                if Self::is_ctrl_c(&key) {
-                    self.quit = true;
-                    return Ok(());
-                }
-                let character = match key.code {
-                    KeyCode::Char(c) if c.is_ascii() => c as u8,
-                    KeyCode::Enter => 10,
-                    KeyCode::Backspace => 8,
-                    KeyCode::Esc => 27,
-                    _ => return Ok(()),
-                };
-                self.keyboard_buffer = Some(character);
+            && let Event::Key(key) = event::read()?
+        {
+            if Self::is_ctrl_c(&key) {
+                self.quit = true;
+                return Ok(());
             }
+            let character = match key.code {
+                KeyCode::Char(c) if c.is_ascii() => c as u8,
+                KeyCode::Enter => 10,
+                KeyCode::Backspace => 8,
+                KeyCode::Esc => 27,
+                _ => return Ok(()),
+            };
+            self.keyboard_buffer = Some(character);
+        }
         Ok(())
     }
     // VM comaands
@@ -430,9 +431,18 @@ impl Drop for RawModeGuard {
 }
 
 fn main() {
+    let Some(path) = std::env::args().nth(1) else {
+        eprintln!("Usage: lc3 <program.obj>");
+        std::process::exit(2);
+    };
     let mut vm: VM = VM::new();
-    let gm = vm.read_image_file("2048.obj");
-    vm.reg[Registers::RPC as usize] = gm.expect("Error: Occured in opening file.");
+    match vm.read_image_file(&path) {
+        Ok(origin) => vm.reg[Registers::RPC as usize] = origin,
+        Err(e) => {
+            eprintln!("Error: {e}");
+            std::process::exit(1);
+        }
+    };
     crossterm::terminal::enable_raw_mode().unwrap();
     let _raw_mode_guard = RawModeGuard;
     match vm.run() {
